@@ -3,9 +3,11 @@ import { BasePage } from './basePage.js';
 export class RegisterPage extends BasePage {
     constructor(page) {
         super(page);
+        this.heading = page.getByRole('heading', { name: 'Регистрация', exact: true });
+        this.header = page.locator('[data-marker="register-header"]');
         this.form = page.locator('[data-marker="register-form"]');
         this.firstNameInput = this.form.locator('[data-marker="first-name-input"]');
-        this.lastNameInput = this.form.locator('[data-marker="first-name-input"]');
+        this.lastNameInput = this.form.locator('[data-marker="last-name-input"]');
         this.emailInput = this.form.locator('[data-marker="email-input"]');
         this.passwordInput = this.form.locator('[data-marker="password-input"]');
         this.confirmPasswordInput = this.form.locator('[data-marker="confirm-password-input"]');
