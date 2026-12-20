@@ -5,6 +5,8 @@ import { baseURL, loadCredentials } from '../configs/environment.js';
 import { createAdvertisement, deleteAdvertisementIfExists, getAdvertisement } from '../helpers/advertisementsApi.js';
 import { advertisementPhotoPath, makeAdvertisementDraft } from '../helpers/testData.js';
 
+const cleanupAttempts = 3;
+const cleanupRetryDelay = 1000;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const sellerSession = async ({}, use) => {
@@ -16,6 +18,31 @@ const sellerSession = async ({}, use) => {
         await apiContext.dispose();
     }
 };
+
+async function fetchAdvertisementForCleanup(request, id) {
+    let lastError;
+    for (let attempt = 0; attempt < cleanupAttempts; attempt++) {
+        try {
+            return await getAdvertisement(request, id);
+        } catch (error) {
+            lastError = error;
+            await sleep(cleanupRetryDelay);
+        }
+    }
+    throw lastError;
+}
+
+async function deleteTrackedAdvertisement(request, token, id) {
+    let status;
+    for (let attempt = 0; attempt < cleanupAttempts; attempt++) {
+        status = await deleteAdvertisementIfExists(request, token, id);
+        if (status === 204 || status === 403 || status === 404) {
+            return status;
+        }
+        await sleep(cleanupRetryDelay);
+    }
+    throw new Error(`Не удалось удалить объявление ${id} при очистке данных: сервер ответил ${status}`);
+}
 
 export const test = authedTest.extend({
     sellerSession: [sellerSession, { scope: 'worker' }],
@@ -30,24 +57,22 @@ export const test = authedTest.extend({
                 return advertisement;
             },
             track(id) {
-                if (id) {
-                    trackedIds.push(id);
+                if (!id) {
+                    throw new Error('Не передан ID объявления, данные теста не будут очищены');
                 }
+                trackedIds.push(id);
             },
         });
 
         for (const id of trackedIds) {
-            for (let attempt = 0; attempt < 3; attempt++) {
-                const advertisement = await getAdvertisement(request, id).catch(() => null);
-                if (!advertisement || advertisement.user_id !== user.id) {
-                    break;
-                }
-                const status = await deleteAdvertisementIfExists(request, token, id);
-                if (status === 204 || status === 403 || status === 404) {
-                    break;
-                }
-                await sleep(1000);
+            const advertisement = await fetchAdvertisementForCleanup(request, id);
+            if (!advertisement) {
+                continue;
             }
+            if (advertisement.user_id !== user.id) {
+                throw new Error(`Объявление ${id} принадлежит пользователю ${advertisement.user_id}, а не тестовому ${user.id}`);
+            }
+            await deleteTrackedAdvertisement(request, token, id);
         }
     },
 });

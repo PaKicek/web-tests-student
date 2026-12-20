@@ -81,7 +81,9 @@ test('Цена выше максимума', async ({ authedPage }) => {
     await expect(createAdPage.priceError).toHaveText(/Цена не должна превышать 1\s?000\s?000\s?₽/);
     await expect(createAdPage.form).toBeVisible();
     await expect(createAdPage.titleInput).toHaveValue(draft.title);
+    await expect(createAdPage.descriptionInput).toHaveValue(draft.description);
     await expect(createAdPage.priceInput).toHaveValue('1000001');
+    await expect(createAdPage.quantityInput).toHaveValue(String(draft.quantity));
     await expect(createAdPage.photoPreview).toHaveCount(1);
     expect(createRequests, 'Ожидали, что форма не отправит запрос на создание объявления').toHaveLength(0);
 });
@@ -106,6 +108,8 @@ test('Количество выше максимума', async ({ authedPage }) 
     await expect(createAdPage.quantityError).toHaveText('Количество не должно превышать 100');
     await expect(createAdPage.form).toBeVisible();
     await expect(createAdPage.titleInput).toHaveValue(draft.title);
+    await expect(createAdPage.descriptionInput).toHaveValue(draft.description);
+    await expect(createAdPage.priceInput).toHaveValue(String(draft.price));
     await expect(createAdPage.quantityInput).toHaveValue('101');
     await expect(createAdPage.photoPreview).toHaveCount(1);
     expect(createRequests, 'Ожидали, что форма не отправит запрос на создание объявления').toHaveLength(0);
